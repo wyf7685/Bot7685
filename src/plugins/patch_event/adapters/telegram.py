@@ -20,7 +20,9 @@ class H(Highlight):
         return cls.name(chat.id, chat.title)
 
     @classmethod
-    def user(cls, user: User) -> str:
+    def user(cls, user: User | None) -> str:
+        if user is None:
+            return cls.apply("Unknown User")
         name = user.first_name + (f" {user.last_name}" if user.last_name else "")
         return cls.name(user.id, name)
 

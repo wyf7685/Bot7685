@@ -23,7 +23,7 @@ def _hr_version() -> tuple[int, ...]:
 
 
 async def _patched_connect(browser_type: str, **kwargs: Any) -> Browser:
-    from nonebot_plugin_htmlrender import browser, config  # ty: ignore[unresolved-import]
+    from nonebot_plugin_htmlrender import browser, config  # ty: ignore[missing-module-member]
 
     if (pw := browser._playwright) is None:  # noqa: SLF001
         raise RuntimeError("Playwright 未初始化")
@@ -147,7 +147,7 @@ def patch_htmlrender(_: object) -> None:
     version = _hr_version()
 
     if version == (0, 6, 7):
-        import nonebot_plugin_htmlrender.browser as browser_mod  # ty: ignore[unresolved-import]
+        import nonebot_plugin_htmlrender.browser as browser_mod  # ty: ignore[import-not-found]
 
         setattr(browser_mod, "_connect", _patched_connect)
 

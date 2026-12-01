@@ -275,7 +275,7 @@ def _make_chat_response_format(
         "json_schema": {
             "name": "llm_structured_response",
             "strict": True,
-            "schema": cast("dict[str, object]", deepcopy(schema)),
+            "schema": deepcopy(schema),
         },
     }
 

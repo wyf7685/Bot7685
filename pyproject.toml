@@ -31,13 +31,14 @@ dependencies = [
   # plugin deps
   "anthropic>=1.17.0,<2.0.0",
   "anyio>=4.12.1",
+  "arclet-alconna<2",
   "ayafileio>=1.15.0",
   "cloudscraper>=1.2.71",
   "expiringdictx>=1.1.0,<2.0.0",
   "githubkit[auth-app]>=0.14.7",
   "httpx2[http2]>=2.16.0",
   "imageio[ffmpeg]>=2.38.1",
-  "jmcomic>=2.7.9",
+  "jmcomic>=2.7.12",
   "lru-dict>=1.4.1,<2.0.0",
   "msgspec[toml,yaml]>=0.20.0",
   "openai>=3.35,<4",
@@ -66,7 +67,7 @@ dev = [
   { include-group = "dev-runtime" },
   "poethepoet>=0.48.0",
 ]
-lint = ["ruff>=0.17.1", "prek>=0.5.7", "ty>=0.0.90"]
+lint = ["ruff>=0.17.6", "prek>=0.5.12", "ty>=0.0.115"]
 dev-runtime = [
   "ddgs>=9.15,<10",
   "nonebot-adapter-feishu>=2.7.1",
