@@ -2,51 +2,106 @@ name: Docker Bot7685
 
 on:
   push:
-    branches:
-      - master
+    branches: [master]
     paths:
-      - "docker/Dockerfile"
-      - ".github/workflows/docker-bot7685.yml"
+      - "bot.py"
+      - "src/**"
+      - "!src/dev/**"
+      - "pyproject.toml"
       - "uv.lock"
-      - ".dockerignore"
+      - "docker/Dockerfile.base*"
+      - "docker/Dockerfile.app*"
+      - "docker/resolve-base.sh"
+      - "scripts/resolve_plugin_requires/**"
+      - ".github/actions/publish-image/**"
+      - ".github/workflows/docker-bot7685.yml"
   workflow_dispatch:
+    inputs:
+      force_base:
+        description: Rebuild the dependency image without layer cache
+        type: boolean
+        default: false
 
+permissions:
+  contents: read
+  packages: write
+
+# Finish a Base publication before the next release looks up its fingerprint.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   docker:
-    name: Docker Hub Release
+    name: Publish Bot7685
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-
+    env:
+      PLATFORM: linux/amd64
+      BASE_IMAGE: ghcr.io/${{ github.repository_owner }}/bot7685-base
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
+
+      - name: Check plugin dependency map
+        run: uv run --no-project --python 3.14 python -m scripts.resolve_plugin_requires --check
 
       - name: Setup Docker
         uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
 
-      - name: Login to DockerHub
+      - name: Login to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Generate Tags
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        id: metadata
-        with:
-          images: wyf7685/bot7685
-          tags: type=raw,value=latest
+      - name: Resolve dependency image
+        id: base
+        env:
+          FORCE_REBUILD: ${{ inputs.force_base || false }}
+        run: bash docker/resolve-base.sh
 
-      - name: Build and Publish
-        uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7.3.0
+      - name: Publish dependency image
+        if: steps.base.outputs.digest == ''
+        id: build_base
+        uses: ./.github/actions/publish-image
         with:
-          context: .
-          file: ./docker/Dockerfile
-          push: true
-          tags: ${{ steps.metadata.outputs.tags }}
-          labels: ${{ steps.metadata.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          image: ${{ env.BASE_IMAGE }}
+          file: docker/Dockerfile.base
+          platform: ${{ env.PLATFORM }}
+          no-cache: ${{ inputs.force_base || false }}
+          tags: |
+            type=raw,value=${{ steps.base.outputs.tag }},priority=300
+            type=raw,value=latest
+          labels: com.bot7685.base-fingerprint=${{ steps.base.outputs.fingerprint }}
+
+      - name: Pin the application base
+        env:
+          DIGEST: ${{ steps.base.outputs.digest || steps.build_base.outputs.digest }}
+        run: |
+          [[ $DIGEST =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "BASE_DIGEST=$DIGEST" >> "$GITHUB_ENV"
+          echo "Base: $BASE_IMAGE@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish application image
+        uses: ./.github/actions/publish-image
+        with:
+          image: ghcr.io/${{ github.repository_owner }}/bot7685
+          file: docker/Dockerfile.app
+          platform: ${{ env.PLATFORM }}
+          tags: |
+            type=sha,format=long,priority=300
+            type=raw,value=latest
+          build-args: BASE_IMAGE=${{ env.BASE_IMAGE }}@${{ env.BASE_DIGEST }}
+          labels: |
+            org.opencontainers.image.base.name=${{ env.BASE_IMAGE }}
+            org.opencontainers.image.base.digest=${{ env.BASE_DIGEST }}
+            com.bot7685.base-fingerprint=${{ steps.base.outputs.fingerprint }}

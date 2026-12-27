@@ -1,4 +1,7 @@
-FROM python:3.14-slim-bookworm AS venv
+FROM ghcr.io/astral-sh/uv:latest@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
+FROM python:3.14-slim-bookworm@sha256:4d84f2ac464feeb211ba2fdc3e8766446938404b01ab71b16171404119d20b85 AS python-base
+
+FROM python-base AS venv
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
@@ -8,30 +11,21 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    --mount=type=bind,from=ghcr.io/astral-sh/uv:latest,source=/uv,target=/bin/uv \
+    --mount=type=bind,from=uv,source=/uv,target=/bin/uv \
     uv venv /opt/venv && \
     . /opt/venv/bin/activate && \
     uv sync --locked --active --no-dev --link-mode copy
 
-FROM python:3.14-slim-bookworm AS app
+FROM python-base AS runtime
 
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
     apt-get update && \
     apt-get install -y --no-install-recommends \
-    ca-certificates nano \    
-    libglib2.0-0 libsm6 libxext6 libxrender1 liburing2
-
-WORKDIR /app
+    ca-certificates libglib2.0-0 libsm6 libxext6 libxrender1 liburing2
 
 ENV TZ=Asia/Shanghai \
     VIRTUAL_ENV=/opt/venv \
-    PATH="/opt/venv/bin:$PATH" \
-    HOST=0.0.0.0 \
-    PORT=8080 \
-    WEB_CONCURRENCY=1
+    PATH="/opt/venv/bin:$PATH"
 
 COPY --from=venv /opt/venv /opt/venv
-
-VOLUME [ "/app" ]
-ENTRYPOINT [ "python3", "bot.py" ]

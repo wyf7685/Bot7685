@@ -26,5 +26,6 @@ types_or = ["python", "pyi"]
 id = "resolve-plugin-requires"
 name = "resolve plugin requires"
 entry = "uv run python -m scripts.resolve_plugin_requires"
+pass_filenames = false
 language = "python"
 types_or = ["python"]

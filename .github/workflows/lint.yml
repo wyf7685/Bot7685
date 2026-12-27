@@ -5,6 +5,7 @@ on:
     paths:
       - "src/**"
       - "bot.py"
+      - "scripts/resolve_plugin_requires/**"
       - ".github/workflows/lint.yml"
       - "pyproject.toml"
       - "uv.lock"
@@ -38,6 +39,9 @@ jobs:
 
       - name: Setup Python
         uses: ./.github/actions/setup-python
+
+      - name: Check plugin dependency map
+        run: uv run --no-project --python 3.14 python -m scripts.resolve_plugin_requires --check
 
       - name: Run ty
         run: uv run ty check .

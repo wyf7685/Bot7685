@@ -1,0 +1,9 @@
+**
+!bot.py
+!src/
+!src/**
+src/dev/
+**/__pycache__/
+**/*.py[cod]
+**/.env*
+**/.git/
